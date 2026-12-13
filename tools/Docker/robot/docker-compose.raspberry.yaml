@@ -1,0 +1,45 @@
+name: rubot_raspberry
+
+x-ros-environment: &ros-environment
+  ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-94}"
+  RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+  ROS_LOCALHOST_ONLY: "0"
+
+x-raspberry-image: &raspberry-image
+  image: "${RUBOT_IMAGE:-manelpuig/ros2-humble-ub-rubot:orbbec-usbcam}"
+  platform: linux/arm64
+
+services:
+  rubot-admin:
+    <<: *raspberry-image
+    container_name: rubot-admin
+    network_mode: host
+    privileged: true
+    environment:
+      <<: *ros-environment
+      RUBOT_CAMERA: "${RUBOT_CAMERA:-usb}"
+      RUBOT_MODE: "${RUBOT_MODE:-hardware}"
+    volumes:
+      - ./ros-env.sh:/usr/local/share/rubot/ros-env.sh:ro
+      - ./admin-bashrc.sh:/root/.bashrc:ro
+      - ../../..:/opt/rubot/repo:ro
+      - admin-workspace:/var/lib/rubot/workspace
+      - /dev:/dev
+      - /run/udev:/run/udev:ro
+    command: ["admin"]
+
+  rubot-student:
+    <<: *raspberry-image
+    container_name: rubot-student
+    network_mode: host
+    environment:
+      <<: *ros-environment
+      RUBOT_LAN_IP: "${RUBOT_LAN_IP:?Defineix RUBOT_LAN_IP al fitxer .env}"
+    volumes:
+      - ./ros-env.sh:/usr/local/share/rubot/ros-env.sh:ro
+      - /etc/rubot/student-password.hash:/run/secrets/student-password.hash:ro
+      - /etc/rubot/ssh:/etc/rubot/ssh:ro
+    command: ["student"]
+
+volumes:
+  admin-workspace:
